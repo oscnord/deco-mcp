@@ -1,7 +1,7 @@
 [project]
 name = "deco-mcp"
-version = "0.2.0"
-description = "MCP server for TP-Link Deco mesh routers: status, clients, Wi-Fi, firmware, logs and diagnostics, no cloud"
+version = "0.3.0"
+description = "MCP server for TP-Link Deco mesh routers: clients, Wi-Fi, port forwarding, HomeShield, firmware, logs and diagnostics over the local web and app protocols, no cloud"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"

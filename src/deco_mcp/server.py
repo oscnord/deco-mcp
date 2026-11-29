@@ -9,7 +9,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from . import config, tools
-from .tools import REGISTRY, ToolSpec, clients, diagnostics, mesh, network, system, wifi  # noqa: F401
+from .tools import REGISTRY, ToolSpec, clients, diagnostics, mesh, nat, network, security, settings, system, wifi  # noqa: F401
 from .web import DecoError
 
 INSTRUCTIONS = """Manage a TP-Link Deco mesh network. For "why is the internet slow/down": deco_get_network, then

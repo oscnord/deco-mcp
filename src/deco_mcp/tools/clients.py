@@ -1,4 +1,4 @@
-from . import DEFAULT_DEVICE, b64decode_text, normalize_mac, preview, read_tool, web, write_tool
+from . import DEFAULT_DEVICE, app, b64decode_text, normalize_mac, preview, read_tool, web, write_tool
 
 
 async def client_list() -> list[dict]:
@@ -95,3 +95,9 @@ async def deco_remove_reservation(mac: str, confirm: bool = False) -> dict:
         return preview("remove reservation", mac=mac)
     await web().call("admin/client?form=addr_reservation", "remove", {"reservation_list": [mac]})
     return {"applied": True, "removed": mac}
+
+
+@read_tool
+async def deco_list_dhcp_leases() -> list[dict]:
+    """Current DHCP leases (MAC to IP). Uses the app protocol."""
+    return (await app().call(0x423D)).get("client_lease", [])
