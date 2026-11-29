@@ -1,11 +1,11 @@
 [project]
 name = "deco-mcp"
-version = "0.2.0"
-description = "MCP server for TP-Link Deco mesh routers: status, clients, Wi-Fi, firmware, logs and diagnostics, no cloud"
+version = "0.3.0"
+description = "MCP server for TP-Link Deco mesh routers: clients, Wi-Fi, port forwarding, HomeShield, firmware, logs and diagnostics over the local web and app protocols, no cloud"
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.10"
-dependencies = ["mcp>=2.3", "httpx2>=2.16", "cryptography>=43"]
+requires-python = ">=3.11"
+dependencies = ["mcp>=2.3", "httpx2>=2.16", "cryptography>=43", "pydantic>=2"]
 
 [project.scripts]
 deco-mcp = "deco_mcp.server:main"
@@ -19,4 +19,4 @@ build-backend = "hatchling.build"
 
 [tool.ruff]
 line-length = 120
-target-version = "py310"
+target-version = "py311"
