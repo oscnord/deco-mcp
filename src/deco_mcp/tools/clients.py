@@ -1,4 +1,16 @@
-from . import DEFAULT_DEVICE, app, b64decode_text, normalize_mac, preview, read_tool, web, write_tool
+import ipaddress
+from typing import Annotated
+
+from pydantic import Field
+
+from ..connections import app, web
+from ..registry import read_tool, write_tool
+from ..web import DEFAULT_DEVICE
+from . import b64decode_text, normalize_mac, preview
+
+DHCP_LEASES = 0x423D
+Mac = Annotated[str, Field(description="Device MAC such as AA-BB-CC-DD-EE-FF (from deco_list_clients)")]
+Ipv4 = Annotated[str, Field(description="IPv4 address inside the LAN range shown by deco_get_network")]
 
 
 async def client_list() -> list[dict]:
@@ -27,25 +39,26 @@ async def find_client(mac: str) -> dict:
     raise ValueError(f"No client with MAC {mac}. Use deco_list_clients for valid MACs.")
 
 
-@read_tool
-async def deco_list_clients(include_offline: bool = False) -> list[dict]:
-    """Devices on the network with their live download/upload rate in kbit/s, busiest first.
-
-    Use this to find what is using the bandwidth. `network` is main, guest, iot or mlo."""
+@read_tool()
+async def deco_list_clients(
+    include_offline: Annotated[bool, Field(description="Also list known devices that are not connected now")] = False,
+) -> list[dict]:
+    """Devices on the network with their live download/upload rate in kbit/s, busiest first. Use this to find what is
+    using the bandwidth. Each result's `network` is main, guest, iot or mlo."""
     clients = [client_summary(c) for c in await client_list() if include_offline or c.get("online")]
     return sorted(clients, key=lambda c: c["down_kbps"] + c["up_kbps"], reverse=True)
 
 
-@read_tool
+@read_tool()
 async def deco_list_blocked_clients() -> list[dict]:
-    """Clients blocked from the internet."""
+    """Devices blocked from the internet."""
     blocked = (await web().call("admin/client?form=black_list", "list")).get("client_list") or []
     return [{"name": b64decode_text(c.get("name")), "mac": c.get("mac")} for c in blocked]
 
 
-@write_tool()
-async def deco_block_client(mac: str, confirm: bool = False) -> dict:
-    """Block a client (MAC from deco_list_clients) from the internet. Without confirm=true this only previews."""
+@write_tool(idempotent=True)
+async def deco_block_client(mac: Mac, confirm: bool = False) -> dict:
+    """Block a device from the internet. Without confirm=true this only previews."""
     client = await find_client(mac)
     name = b64decode_text(client.get("name"))
     if not confirm:
@@ -55,9 +68,11 @@ async def deco_block_client(mac: str, confirm: bool = False) -> dict:
     return {"applied": True, "blocked": name, "mac": client["mac"]}
 
 
-@write_tool()
-async def deco_unblock_client(mac: str, confirm: bool = False) -> dict:
-    """Restore internet access for a blocked client (MAC from deco_list_blocked_clients). Without confirm=true this only previews."""
+@write_tool(idempotent=True)
+async def deco_unblock_client(
+    mac: Annotated[str, Field(description="MAC from deco_list_blocked_clients")], confirm: bool = False
+) -> dict:
+    """Restore internet access for a blocked device. Without confirm=true this only previews."""
     mac = normalize_mac(mac)
     if not confirm:
         return preview("unblock", mac=mac)
@@ -65,31 +80,33 @@ async def deco_unblock_client(mac: str, confirm: bool = False) -> dict:
     return {"applied": True, "unblocked": mac}
 
 
-@read_tool
+@read_tool()
 async def deco_list_reservations() -> dict:
-    """DHCP address reservations (fixed IPs per MAC) and how many more fit."""
+    """Configured fixed IPs (DHCP reservations, MAC to IP) and how many more fit. For the addresses devices hold right
+    now, use deco_list_dhcp_leases."""
     data = await web().call("admin/client?form=addr_reservation", "getlist")
-    reservations = data.get("reservation_list", [])
     names = {c.get("mac"): b64decode_text(c.get("name")) for c in await client_list()}
     return {
-        "reservations": [{**r, "name": names.get(r.get("mac"))} for r in reservations],
+        "reservations": [{**r, "name": names.get(r.get("mac"))} for r in data.get("reservation_list", [])],
         "max": data.get("reservation_list_max_count"),
     }
 
 
 @write_tool()
-async def deco_add_reservation(mac: str, ip: str, confirm: bool = False) -> dict:
-    """Give a client a fixed IP address. Without confirm=true this only previews."""
-    mac = normalize_mac(mac)
+async def deco_add_reservation(mac: Mac, ip: Ipv4, confirm: bool = False) -> dict:
+    """Give a device a fixed IP address. Without confirm=true this only previews."""
+    mac, ip = normalize_mac(mac), str(ipaddress.IPv4Address(ip))
     if not confirm:
         return preview("reserve", mac=mac, ip=ip)
     await web().call("admin/client?form=addr_reservation", "add", {"reservation_list": [{"mac": mac, "ip": ip}]})
     return {"applied": True, "mac": mac, "ip": ip}
 
 
-@write_tool()
-async def deco_remove_reservation(mac: str, confirm: bool = False) -> dict:
-    """Remove a client's fixed IP address. Without confirm=true this only previews."""
+@write_tool(destructive=True, idempotent=True)
+async def deco_remove_reservation(
+    mac: Annotated[str, Field(description="MAC from deco_list_reservations")], confirm: bool = False
+) -> dict:
+    """Remove a device's fixed IP address. Without confirm=true this only previews."""
     mac = normalize_mac(mac)
     if not confirm:
         return preview("remove reservation", mac=mac)
@@ -97,7 +114,7 @@ async def deco_remove_reservation(mac: str, confirm: bool = False) -> dict:
     return {"applied": True, "removed": mac}
 
 
-@read_tool
+@read_tool()
 async def deco_list_dhcp_leases() -> list[dict]:
-    """Current DHCP leases (MAC to IP). Uses the app protocol."""
-    return (await app().call(0x423D)).get("client_lease", [])
+    """Addresses handed out by DHCP right now (MAC to IP). Uses the app protocol."""
+    return (await app().call(DHCP_LEASES)).get("client_lease", [])

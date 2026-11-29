@@ -11,7 +11,7 @@ Tested on a Deco BE25 running firmware 1.1.8. Other Deco models speak the same p
 
 ## Tools
 
-Read-only tools are always available. Tools marked ✎ change something and only exist when the server runs with `DECO_ALLOW_WRITES=1`; ⚠ marks destructive ones.
+Read-only tools are always available. Tools marked ✎ change something and only exist when the server runs with `DECO_ALLOW_WRITES=1`; ⚠ marks ones that delete something, expose a device or cut the network.
 
 ### Network and mesh
 
@@ -21,7 +21,7 @@ Read-only tools are always available. Tools marked ✎ change something and only
 | `deco_list_units` | Each Deco unit: role, IP, mesh/internet status, uplink signal, firmware |
 | `deco_diagnose_path` | Packet loss/latency to the first hops and public resolvers, plus macOS `networkQuality`. Runs on your machine, needs no Deco login |
 | `deco_list_port_forwards` 📱 | Port forwarding rules |
-| `deco_add_port_forward` 📱✎ / `deco_remove_port_forward` 📱✎ | Expose a LAN device's port to the internet, or stop |
+| `deco_add_port_forward` 📱✎⚠ / `deco_remove_port_forward` 📱✎⚠ | Expose a LAN device's port to the internet, or stop |
 | `deco_reboot` ✎⚠ | Reboot one unit or the whole mesh |
 
 ### Wi-Fi
@@ -38,9 +38,9 @@ Read-only tools are always available. Tools marked ✎ change something and only
 | `deco_list_clients` | Devices with live download/upload rates in kbit/s, busiest first |
 | `deco_list_blocked_clients` | Devices blocked from the internet |
 | `deco_block_client` ✎ / `deco_unblock_client` ✎ | Block or restore a device's internet access |
-| `deco_list_reservations` | Fixed IP reservations |
-| `deco_add_reservation` ✎ / `deco_remove_reservation` ✎ | Give a device a fixed IP, or remove it |
-| `deco_list_dhcp_leases` 📱 | Current DHCP leases |
+| `deco_list_reservations` | Configured fixed IPs |
+| `deco_add_reservation` ✎ / `deco_remove_reservation` ✎⚠ | Give a device a fixed IP, or remove it |
+| `deco_list_dhcp_leases` 📱 | Addresses handed out right now |
 
 ### Security, parental controls and QoS
 
@@ -66,16 +66,17 @@ Not covered yet: editing parental-control profiles, QoS, HomeShield, Wi-Fi names
 ## Safety
 
 - **Read-only by default.** Write tools are not registered at all unless `DECO_ALLOW_WRITES=1` is set, and every tool carries MCP annotations (`readOnlyHint`, `destructiveHint`) so clients can ask before running one.
-- **Preview first.** Write tools return a preview of what they would do; nothing changes until they are called again with `confirm=true`. Most re-read the setting afterwards to check it took.
-- **No lockouts.** The Deco locks logins after repeated failures. A rejected password or TP-Link ID is never retried until it changes, and a request that fails mid-way is never resent, since a write may already have happened.
-- **Secrets stay out.** Wi-Fi and other passwords are never returned, and log lines that carry session tokens are filtered out.
-- **Privacy.** Tool results go to your AI provider like any other conversation content. Client lists include device names, IPs and MACs, which can say who is home and what they own.
+- **Preview first.** Write tools return a preview of what they would do and change nothing unless called with `confirm=true`. That flag is a convention for the assistant, not an approval step: keep your MCP client asking before each write tool call rather than auto-approving them. The app-protocol writes re-read the setting afterwards and say whether it took.
+- **Untrusted names.** Device names, SSIDs and log lines are chosen by whoever owns the device, including guests. Treat them as data; the server's instructions tell the assistant the same.
+- **No lockouts.** The Deco locks logins after repeated failures. After a refused login the server makes no further attempt until it is restarted, so fix the credentials and restart it. App-protocol requests are never resent after a failure, since a write may already have happened; web requests are only resent when the Deco says the session had expired, i.e. the request was not applied.
+- **Secrets stay out.** Wi-Fi passwords are never returned; `deco_get_setting` removes passwords, keys, usernames and PINs; session tokens are kept out of error messages, and log lines that carry them are filtered out.
+- **Privacy.** Tool results go to your AI provider like any other conversation content. They can include device names, IPs and MACs (who is home and what they own), your public IP, DDNS hostname, SSIDs, parental-control profiles and log lines.
 - **TLS.** The Deco's web API uses a self-signed certificate, so that connection is not verified: someone able to intercept traffic on your LAN could capture the admin password. The app protocol authenticates both ends with SPAKE2+ instead, so it does not have this weakness. Only point `DECO_HOST` at your own Deco.
 - **One admin session.** The Deco allows a single web admin login, so using the server signs you out of the Deco web page (and vice versa).
 
 ## Setup
 
-You need [uv](https://docs.astral.sh/uv/), the Deco's **local admin password** (for `https://192.168.68.1`) and, for 📱 tools, the **Deco owner's TP-Link ID** (email and password, as used in the Deco app).
+You need [uv](https://docs.astral.sh/uv/) (or Python 3.11+), the Deco's **local admin password** (for `https://192.168.68.1`) and, for 📱 tools, the **Deco owner's TP-Link ID** (email and password, as used in the Deco app).
 
 Store them in the macOS Keychain, from a regular terminal:
 

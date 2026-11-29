@@ -1,11 +1,13 @@
-from . import app, b64decode_text, read_tool
+from ..connections import app
+from ..registry import read_tool
+from . import b64decode_text
 
 SECURITY_INFO, SECURITY_V2, SECURITY_HISTORY = 0x403B, 0x4267, 0x403D
 PARENTAL_OWNERS = 0x4270
 QOS_MODE, QOS_BANDWIDTH = 0x4036, 0x4219
 
 
-@read_tool
+@read_tool()
 async def deco_get_security() -> dict:
     """HomeShield: which protections are on (malicious sites, infected devices, intrusion prevention, IoT protection)
     and recent security events. Uses the app protocol."""
@@ -20,7 +22,7 @@ async def deco_get_security() -> dict:
     }
 
 
-@read_tool
+@read_tool()
 async def deco_get_parental_controls() -> dict:
     """Parental-control profiles (owners) with their devices, filters and time limits. Uses the app protocol."""
     data = await app().call(PARENTAL_OWNERS)
@@ -28,7 +30,7 @@ async def deco_get_parental_controls() -> dict:
     return {"profiles": owners, "max_profiles": data.get("owner_max_count")}
 
 
-@read_tool
+@read_tool()
 async def deco_get_qos() -> dict:
     """QoS: prioritisation mode and the internet bandwidth limits it shares out (kbit/s). Uses the app protocol."""
     mode = await app().call(QOS_MODE)

@@ -92,9 +92,7 @@ class ProverResult:
     shared_key: bytes
 
 
-def prove(
-    w0: int, w1: int, x: int, verifier_share: bytes, context: bytes, prover_id: bytes = b"", verifier_id: bytes = b""
-) -> ProverResult:
+def prove(w0: int, w1: int, x: int, verifier_share: bytes, context: bytes) -> ProverResult:
     big_x = point_add(point_mul(x, G), point_mul(w0, M))
     big_y = decode_point(verifier_share)
     unmasked = point_add(big_y, point_neg(point_mul(w0, N)))
@@ -102,7 +100,7 @@ def prove(
     if z is None or v is None:
         raise ValueError("Invalid verifier share")
     x_bytes, y_bytes = encode_point(big_x), encode_point(big_y)
-    parts = [context, prover_id, verifier_id, encode_point(M), encode_point(N), x_bytes, y_bytes]
+    parts = [context, b"", b"", encode_point(M), encode_point(N), x_bytes, y_bytes]
     parts += [encode_point(z), encode_point(v), w0.to_bytes(32, "big")]
     transcript = b"".join(len(part).to_bytes(8, "little") + part for part in parts)
     main_key = hashlib.sha256(transcript).digest()

@@ -1,20 +1,24 @@
 import asyncio
 import json
+import os
 import re
 import shutil
 
-from . import read_tool
+from ..registry import read_tool
 
 PUBLIC_TARGETS = ["8.8.8.8", "1.1.1.1"]
 
 
 async def run(*argv: str, timeout: float) -> str:
     process = await asyncio.create_subprocess_exec(
-        *argv, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL
+        *argv,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.DEVNULL,
+        env={"PATH": os.environ.get("PATH", "")},
     )
     try:
         stdout, _ = await asyncio.wait_for(process.communicate(), timeout)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         process.kill()
         await process.wait()
         return ""
@@ -52,12 +56,14 @@ async def network_quality() -> dict:
     }
 
 
-@read_tool
+@read_tool(open_world=True)
 async def deco_diagnose_path(speed_test: bool = True) -> dict:
     """From the machine running this server: packet loss and latency to the first two hops (usually the Deco, then the
     ISP router) and to 8.8.8.8 / 1.1.1.1, plus Apple's networkQuality speed test on macOS (~20 s).
 
     Needs no Deco login, so it works even when the router doesn't answer. Requires ping (and traceroute for the hops)."""
+    if not shutil.which("ping"):
+        raise RuntimeError("deco_diagnose_path needs the ping command, which is not installed here.")
     hops = await first_hops(2)
     result: dict = {"ping": await asyncio.gather(*(ping(h) for h in [*hops, *PUBLIC_TARGETS]))}
     if speed_test and shutil.which("networkQuality"):

@@ -1,13 +1,23 @@
-from . import normalize_mac, preview, read_tool, web, write_tool
+from typing import Annotated
+
+from pydantic import Field
+
+from ..connections import web
+from ..registry import read_tool, write_tool
+from . import normalize_mac, preview
 
 
 async def device_list() -> list[dict]:
     return (await web().call("admin/device?form=device_list")).get("device_list", [])
 
 
+def unit_name(unit: dict) -> str | None:
+    return unit.get("nickname") or unit.get("custom_nickname")
+
+
 def unit_summary(unit: dict) -> dict:
     return {
-        "name": unit.get("nickname") or unit.get("custom_nickname"),
+        "name": unit_name(unit),
         "model": unit.get("device_model"),
         "role": "main" if unit.get("role") == "master" else "satellite",
         "mac": unit.get("mac"),
@@ -21,20 +31,25 @@ def unit_summary(unit: dict) -> dict:
     }
 
 
-@read_tool
+@read_tool()
 async def deco_list_units() -> list[dict]:
     """Every Deco unit in the mesh: name, model, role, IP, mesh/internet status, uplink signal level and firmware."""
     return [unit_summary(u) for u in await device_list()]
 
 
 @write_tool(destructive=True)
-async def deco_reboot(unit_macs: list[str] | None = None, confirm: bool = False) -> dict:
-    """Reboot Deco units (from deco_list_units). Omit unit_macs to reboot the whole mesh.
-
-    The network drops for a few minutes. Without confirm=true this only previews."""
+async def deco_reboot(
+    unit_macs: Annotated[
+        list[str] | None, Field(description="MACs from deco_list_units; omit to reboot the whole mesh")
+    ] = None,
+    confirm: bool = False,
+) -> dict:
+    """Reboot Deco units. The network drops for a few minutes. Without confirm=true this only previews."""
+    if unit_macs == []:
+        raise ValueError("unit_macs is empty; omit it to reboot the whole mesh.")
     units = await device_list()
-    targets = [normalize_mac(m) for m in unit_macs] if unit_macs else [u["mac"] for u in units]
-    known = {u["mac"]: unit_summary(u)["name"] for u in units}
+    known = {u["mac"]: unit_name(u) for u in units}
+    targets = [normalize_mac(m) for m in unit_macs] if unit_macs else list(known)
     unknown = [m for m in targets if m not in known]
     if unknown:
         raise ValueError(f"Not Deco units: {', '.join(unknown)}. Use deco_list_units for valid MACs.")
