@@ -1,0 +1,169 @@
+import asyncio
+import base64
+import hashlib
+import json
+import secrets
+import string
+from typing import Any
+from urllib.parse import urlencode
+
+import httpx2
+from cryptography.hazmat.primitives import padding as sym_padding
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+UNENCRYPTED = {"login?form=keys", "login?form=auth"}
+SIGN_CHUNK = 53
+
+WRONG_PASSWORD = -5002
+LOCKED_OUT = -5003
+SESSION_CONFLICT = -5001
+
+
+class DecoError(Exception):
+    pass
+
+
+class DecoAuthError(DecoError):
+    pass
+
+
+def rsa_encrypt(text: str, modulus_hex: str, exponent_hex: str) -> str:
+    key = rsa.RSAPublicNumbers(int(exponent_hex, 16), int(modulus_hex, 16)).public_key()
+    width = (key.key_size + 7) // 8 * 2
+    return key.encrypt(text.encode(), padding.PKCS1v15()).hex().zfill(width)
+
+
+def random_digits(length: int = 16) -> str:
+    return "".join(secrets.choice(string.digits) for _ in range(length))
+
+
+class Session:
+    def __init__(self, password: str, sign_key: list[str], seq: int):
+        self.aes_key = random_digits()
+        self.aes_iv = random_digits()
+        self.sign_key = sign_key
+        self.seq = seq
+        self.hash = hashlib.md5(f"admin{password}".encode()).hexdigest()
+
+    def _cipher(self) -> Cipher:
+        return Cipher(algorithms.AES(self.aes_key.encode()), modes.CBC(self.aes_iv.encode()))
+
+    def encrypt(self, plaintext: str) -> str:
+        padder = sym_padding.PKCS7(128).padder()
+        padded = padder.update(plaintext.encode()) + padder.finalize()
+        encryptor = self._cipher().encryptor()
+        return base64.b64encode(encryptor.update(padded) + encryptor.finalize()).decode()
+
+    def decrypt(self, ciphertext: str) -> str:
+        decryptor = self._cipher().decryptor()
+        padded = decryptor.update(base64.b64decode(ciphertext)) + decryptor.finalize()
+        unpadder = sym_padding.PKCS7(128).unpadder()
+        return (unpadder.update(padded) + unpadder.finalize()).decode()
+
+    def sign(self, data_length: int, include_aes_key: bool) -> str:
+        message = f"h={self.hash}&s={self.seq + data_length}"
+        if include_aes_key:
+            message = f"k={self.aes_key}&i={self.aes_iv}&{message}"
+        chunks = [message[i : i + SIGN_CHUNK] for i in range(0, len(message), SIGN_CHUNK)]
+        return "".join(rsa_encrypt(chunk, *self.sign_key) for chunk in chunks)
+
+    def body(self, payload: dict, include_aes_key: bool = False) -> str:
+        data = self.encrypt(json.dumps(payload))
+        return urlencode({"sign": self.sign(len(data), include_aes_key), "data": data})
+
+
+class DecoWebClient:
+    """One admin session at a time, shared by all callers and re-established on expiry.
+
+    The Deco allows a single admin session and locks the account after about ten failed
+    logins, so a rejected password is never retried until it changes.
+    """
+
+    def __init__(self, host: str, password: str, timeout: float = 15):
+        self._password = password
+        self._http = httpx2.AsyncClient(base_url=f"{host.rstrip('/')}/cgi-bin/luci/", verify=False, timeout=timeout)
+        self._lock = asyncio.Lock()
+        self._session: Session | None = None
+        self._stok = ""
+        self._rejected_password: str | None = None
+
+    async def close(self) -> None:
+        async with self._lock:
+            await self._logout()
+        await self._http.aclose()
+
+    async def call(self, path: str, operation: str = "read", params: dict | None = None) -> Any:
+        payload: dict[str, Any] = {"operation": operation}
+        if params is not None:
+            payload["params"] = params
+        async with self._lock:
+            if self._session is None:
+                await self._login()
+            response = await self._post(path, payload)
+            if response.get("error_code") in ("timeout", SESSION_CONFLICT, "permission denied"):
+                await self._login()
+                response = await self._post(path, payload)
+        return result_of(response, path)
+
+    async def _post(self, path: str, payload: dict, include_aes_key: bool = False) -> dict:
+        url = f";stok={self._stok}/{path}"
+        if path in UNENCRYPTED or self._session is None:
+            reply = await self._http.post(url, json=payload)
+            reply.raise_for_status()
+            return reply.json()
+        body = self._session.body(payload, include_aes_key)
+        reply = await self._http.post(url, content=body, headers={"Content-Type": "application/json"})
+        if reply.status_code in (401, 403):
+            return {"error_code": "timeout"}
+        reply.raise_for_status()
+        body = reply.json()
+        if isinstance(body.get("data"), str):
+            return json.loads(self._session.decrypt(body["data"]))
+        return body
+
+    async def _login(self) -> None:
+        if self._password == self._rejected_password:
+            raise DecoAuthError("The Deco rejected this password before; not retrying until it changes.")
+        self._session, self._stok = None, ""
+        self._http.cookies.clear()
+        password_key = result_of(await self._post("login?form=keys", {"operation": "read"}), "keys")["password"]
+        auth = result_of(await self._post("login?form=auth", {"operation": "read"}), "auth")
+        self._session = Session(self._password, auth["key"], int(auth["seq"]))
+        payload = {"operation": "login", "params": {"password": rsa_encrypt(self._password, *password_key)}}
+        response = await self._post("login?form=login", payload, include_aes_key=True)
+        if response.get("error_code") == 0:
+            self._stok = response["result"]["stok"]
+            return
+        self._session = None
+        if response.get("error_code") == WRONG_PASSWORD:
+            self._rejected_password = self._password
+        raise login_error(response)
+
+    async def _logout(self) -> None:
+        if self._session is None:
+            return
+        try:
+            await self._post("admin/system?form=logout", {"operation": "logout"})
+        except (httpx2.HTTPError, DecoError, ValueError):
+            pass
+        self._session, self._stok = None, ""
+
+
+def login_error(response: dict) -> DecoAuthError:
+    code = response.get("error_code")
+    result = response.get("result") or {}
+    if code == WRONG_PASSWORD:
+        return DecoAuthError(
+            f"Wrong Deco password ({result.get('failureCount')} of {result.get('attemptsAllowed')} "
+            "attempts used before lockout). Fix the stored password; it will not be retried until it changes."
+        )
+    if code == LOCKED_OUT:
+        return DecoAuthError("The Deco has locked logins after too many failed attempts. Wait, then try again.")
+    return DecoAuthError(f"Deco login failed with error {code}.")
+
+
+def result_of(response: dict, path: str) -> Any:
+    if response.get("error_code") not in (0, None) and response.get("success") is not True:
+        raise DecoError(f"Deco returned error {response.get('error_code')} for {path}.")
+    return response.get("result", response.get("data"))
