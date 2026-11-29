@@ -44,3 +44,26 @@ def parse_keychain_password(stderr: str) -> str:
         return ""
     hex_value, plain = match.groups()
     return bytes.fromhex(hex_value).decode() if hex_value else plain
+
+
+TPLINK_KEYCHAIN_SERVICE = os.environ.get("DECO_TPLINK_KEYCHAIN_SERVICE", "deco-mcp-tplink")
+
+
+def tplink_credentials() -> tuple[str, str]:
+    email, password = os.environ.get("DECO_TPLINK_EMAIL", ""), os.environ.get("DECO_TPLINK_PASSWORD", "")
+    if not (email and password) and shutil.which("security"):
+        result = subprocess.run(
+            ["security", "find-generic-password", "-s", TPLINK_KEYCHAIN_SERVICE, "-g"],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        account = re.search(r'"acct"<blob>="(.*)"', result.stdout)
+        email, password = (account.group(1) if account else ""), parse_keychain_password(result.stderr)
+    if "@" not in email or not password:
+        raise RuntimeError(
+            "No TP-Link ID credentials found. These features use the Deco app protocol, which logs in with the Deco "
+            "owner's TP-Link ID. Set DECO_TPLINK_EMAIL and DECO_TPLINK_PASSWORD, or on macOS run in a regular terminal: "
+            f"security add-generic-password -s {TPLINK_KEYCHAIN_SERVICE} -a <email> -w"
+        )
+    return email, password

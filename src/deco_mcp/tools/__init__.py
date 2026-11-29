@@ -3,8 +3,10 @@ import binascii
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlparse
 
 from .. import config
+from ..app import DecoAppClient
 from ..web import DecoWebClient
 
 DEFAULT_DEVICE = {"device_mac": "default"}
@@ -43,9 +45,20 @@ def web() -> DecoWebClient:
     return _web
 
 
+_app: DecoAppClient | None = None
+
+
+def app() -> DecoAppClient:
+    global _app
+    if _app is None:
+        _app = DecoAppClient(urlparse(config.host()).hostname or config.host(), *config.tplink_credentials())
+    return _app
+
+
 async def close() -> None:
-    if _web is not None:
-        await _web.close()
+    for client in (_web, _app):
+        if client is not None:
+            await client.close()
 
 
 def preview(action: str, **details: Any) -> dict:
