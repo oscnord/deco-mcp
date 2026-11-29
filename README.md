@@ -2,10 +2,14 @@
 
 An [MCP](https://modelcontextprotocol.io) server for managing a TP-Link Deco mesh network from an AI assistant, so you rarely need the Deco app: see what the network is doing, find what is eating the bandwidth, block devices, hand out fixed IPs, forward ports, switch guest Wi-Fi on and off, check HomeShield, firmware and logs, and diagnose a slow connection.
 
-It talks to the Deco directly on your LAN, never through TP-Link's cloud, using two local interfaces with its own client for each (no third-party router library):
+It talks to the Deco directly on your home network, never through TP-Link's cloud. The Deco has two ways in, and the server uses both, with its own client for each (no third-party router library):
 
-- the **web API** behind the Deco's admin page, logged in with the local admin password;
-- the **app protocol** the Deco mobile app uses (TCP 30001), logged in with the owner's TP-Link ID. Tools marked 📱 below need it.
+| | What it is | How it logs in | What it covers |
+|---|---|---|---|
+| **Web API** | The interface behind the Deco's admin page at `https://192.168.68.1` | The Deco's local admin password | Status, clients, blocking, fixed IPs, logs, firmware, reboot |
+| **App protocol** | The connection the Deco mobile app makes to the Deco on your network (port 30001) | The Deco owner's TP-Link ID, the same email and password you use in the Deco app | Everything the admin page can't do: port forwarding, guest Wi-Fi, HomeShield, parental controls, QoS and other app-only settings |
+
+Tools marked 📱 below use the app protocol, so they only work once the TP-Link ID is set up (see [Setup](#setup)). The rest need only the admin password.
 
 Tested on a Deco BE25 running firmware 1.1.8. Other Deco models speak the same protocols but may support fewer features.
 
