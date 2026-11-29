@@ -1,5 +1,8 @@
 # deco-mcp
 
+[![PyPI](https://img.shields.io/pypi/v/deco-mcp)](https://pypi.org/project/deco-mcp/)
+[![License: MIT](https://img.shields.io/pypi/l/deco-mcp)](https://github.com/oscnord/deco-mcp/blob/main/LICENSE)
+
 <!-- mcp-name: io.github.oscnord/deco-mcp -->
 
 An [MCP](https://modelcontextprotocol.io) server for managing a TP-Link Deco mesh network from an AI assistant, so you rarely need the Deco app: see what the network is doing, find what is eating the bandwidth, block devices, hand out fixed IPs, forward ports, switch guest Wi-Fi on and off, check HomeShield, firmware and logs, and diagnose a slow connection.
