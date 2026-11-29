@@ -1,9 +1,17 @@
 [project]
 name = "deco-mcp"
-version = "0.3.0"
+version = "0.3.1"
 description = "MCP server for TP-Link Deco mesh routers: clients, Wi-Fi, port forwarding, HomeShield, firmware, logs and diagnostics over the local web and app protocols, no cloud"
 readme = "README.md"
 license = "MIT"
+authors = [{ name = "Oscar Nord" }]
+keywords = ["mcp", "mcp-server", "model-context-protocol", "tp-link", "deco", "router", "mesh-wifi", "home-network"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: System :: Networking",
+    "Intended Audience :: End Users/Desktop",
+]
 requires-python = ">=3.11"
 dependencies = ["mcp>=2.3", "httpx2>=2.16", "cryptography>=43", "pydantic>=2"]
 
@@ -12,6 +20,7 @@ deco-mcp = "deco_mcp.server:main"
 
 [project.urls]
 Repository = "https://github.com/oscnord/deco-mcp"
+Issues = "https://github.com/oscnord/deco-mcp/issues"
 
 [build-system]
 requires = ["hatchling"]

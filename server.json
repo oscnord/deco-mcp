@@ -1,0 +1,49 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.oscnord/deco-mcp",
+  "title": "TP-Link Deco",
+  "description": "Manage a TP-Link Deco mesh over its local API: clients, Wi-Fi, port forwarding, HomeShield, logs",
+  "version": "0.3.1",
+  "repository": {
+    "url": "https://github.com/oscnord/deco-mcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "deco-mcp",
+      "version": "0.3.1",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "DECO_HOST",
+          "description": "Main Deco, including the scheme",
+          "default": "https://192.168.68.1"
+        },
+        {
+          "name": "DECO_PASSWORD",
+          "description": "The Deco's local admin password (on macOS the Keychain item deco-mcp can be used instead)",
+          "isSecret": true
+        },
+        {
+          "name": "DECO_TPLINK_EMAIL",
+          "description": "Deco owner's TP-Link ID email, for app-protocol tools (or the Keychain item deco-mcp-tplink)"
+        },
+        {
+          "name": "DECO_TPLINK_PASSWORD",
+          "description": "Deco owner's TP-Link ID password, for app-protocol tools",
+          "isSecret": true
+        },
+        {
+          "name": "DECO_ALLOW_WRITES",
+          "description": "Set to 1 to register the tools that change settings",
+          "choices": ["0", "1"],
+          "default": "0"
+        }
+      ]
+    }
+  ]
+}

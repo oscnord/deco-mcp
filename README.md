@@ -1,5 +1,7 @@
 # deco-mcp
 
+<!-- mcp-name: io.github.oscnord/deco-mcp -->
+
 An [MCP](https://modelcontextprotocol.io) server for managing a TP-Link Deco mesh network from an AI assistant, so you rarely need the Deco app: see what the network is doing, find what is eating the bandwidth, block devices, hand out fixed IPs, forward ports, switch guest Wi-Fi on and off, check HomeShield, firmware and logs, and diagnose a slow connection.
 
 It talks to the Deco directly on your home network, never through TP-Link's cloud. The Deco has two ways in, and the server uses both, with its own client for each (no third-party router library):
@@ -96,7 +98,7 @@ On other systems, set `DECO_PASSWORD`, `DECO_TPLINK_EMAIL` and `DECO_TPLINK_PASS
 ### Claude Code
 
 ```sh
-claude mcp add deco -- uvx --from git+https://github.com/oscnord/deco-mcp@v0.3.0 deco-mcp
+claude mcp add deco -- uvx deco-mcp
 ```
 
 Add `-e DECO_ALLOW_WRITES=1` before `--` to enable the write tools.
@@ -108,7 +110,7 @@ Add `-e DECO_ALLOW_WRITES=1` before `--` to enable the write tools.
   "mcpServers": {
     "deco": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/oscnord/deco-mcp@v0.3.0", "deco-mcp"],
+      "args": ["deco-mcp"],
       "env": { "DECO_ALLOW_WRITES": "0" }
     }
   }
