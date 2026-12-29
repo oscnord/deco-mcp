@@ -24,6 +24,10 @@
           "default": "https://192.168.68.1"
         },
         {
+          "name": "DECO_CERT_FILE",
+          "description": "PEM file with the only certificate to accept from the Deco's web API (unverified if unset)"
+        },
+        {
           "name": "DECO_PASSWORD",
           "description": "The Deco's local admin password (on macOS the Keychain item deco-mcp can be used instead)",
           "isSecret": true

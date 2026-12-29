@@ -80,7 +80,7 @@ Not covered yet: editing parental-control profiles, QoS, HomeShield, Wi-Fi names
 - **No lockouts.** The Deco locks logins after repeated failures. After a refused login the server makes no further attempt until it is restarted, so fix the credentials and restart it. App-protocol requests are never resent after a failure, since a write may already have happened; web requests are only resent when the Deco says the session had expired, i.e. the request was not applied.
 - **Secrets stay out.** Wi-Fi passwords are never returned; `deco_get_setting` removes passwords, keys, usernames and PINs; session tokens are kept out of error messages, and log lines that carry them are filtered out.
 - **Privacy.** Tool results go to your AI provider like any other conversation content. They can include device names, IPs and MACs (who is home and what they own), your public IP, DDNS hostname, SSIDs, parental-control profiles and log lines.
-- **TLS.** The Deco's web API uses a self-signed certificate, so that connection is not verified: someone able to intercept traffic on your LAN could capture the admin password. The app protocol authenticates both ends with SPAKE2+ instead, so it does not have this weakness. Only point `DECO_HOST` at your own Deco.
+- **TLS.** The Deco's web API uses a self-signed certificate, so by default that connection is not verified: someone able to intercept traffic on your LAN could capture the admin password. [Pin the certificate](#pin-the-decos-certificate) to prevent that. The app protocol authenticates both ends with SPAKE2+ instead, so it does not have this weakness. Only point `DECO_HOST` at your own Deco.
 - **One admin session.** The Deco allows a single web admin login, so using the server signs you out of the Deco web page (and vice versa).
 
 ## Setup
@@ -97,6 +97,16 @@ security add-generic-password -s deco-mcp-tplink -a you@example.com -w
 Each prompts for the password, so it never lands in your shell history. Don't run them through an assistant's shell (such as Claude Code's `!`): with no terminal to read from they store an empty password.
 
 On other systems, set `DECO_PASSWORD`, `DECO_TPLINK_EMAIL` and `DECO_TPLINK_PASSWORD` instead. They then sit in plain text in your MCP client's config.
+
+### Pin the Deco's certificate
+
+Optional. Save the certificate your Deco presents now, and the server will refuse to log in to anything that presents a different one:
+
+```sh
+openssl s_client -connect 192.168.68.1:443 </dev/null 2>/dev/null | openssl x509 > ~/.deco-mcp.pem
+```
+
+Then set `DECO_CERT_FILE` to the full path of that file. Do this on a network you trust, since whatever certificate is presented at that moment is the one that gets trusted. If the Deco's certificate changes, for example after a factory reset, save it again.
 
 ### Claude Code
 
@@ -125,6 +135,7 @@ Add `-e DECO_ALLOW_WRITES=1` before `--` to enable the write tools.
 | Variable | Default | |
 |---|---|---|
 | `DECO_HOST` | `https://192.168.68.1` | Main Deco, including the scheme |
+| `DECO_CERT_FILE` | unset | PEM file with the only certificate to accept from the web API |
 | `DECO_ALLOW_WRITES` | unset | `1` registers the write tools |
 | `DECO_PASSWORD` | | Local admin password; overrides the Keychain |
 | `DECO_TPLINK_EMAIL` / `DECO_TPLINK_PASSWORD` | | Owner's TP-Link ID; overrides the Keychain |

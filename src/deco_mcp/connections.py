@@ -7,7 +7,7 @@ from .web import DecoWebClient
 
 @functools.cache
 def web() -> DecoWebClient:
-    return DecoWebClient(config.host(), config.password())
+    return DecoWebClient(config.host(), config.password(), config.web_tls())
 
 
 @functools.cache

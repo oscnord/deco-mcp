@@ -1,9 +1,11 @@
 import os
 import re
+import ssl
 import subprocess
 from urllib.parse import urlparse
 
 SECURITY = "/usr/bin/security"
+X509_V_FLAG_NO_CHECK_TIME = 0x200000  # OpenSSL flag that the ssl module does not expose
 
 
 def host() -> str:
@@ -12,6 +14,24 @@ def host() -> str:
 
 def hostname() -> str:
     return urlparse(host()).hostname or host()
+
+
+def web_tls() -> ssl.SSLContext:
+    """Accept only the certificate in DECO_CERT_FILE, whatever its dates or issuer; without one, accept any."""
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.check_hostname = False
+    path = os.environ.get("DECO_CERT_FILE")
+    if not path:
+        context.verify_mode = ssl.CERT_NONE
+        return context
+    if urlparse(host()).scheme != "https":
+        raise RuntimeError("DECO_CERT_FILE is set, so DECO_HOST must start with https://.")
+    context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN | X509_V_FLAG_NO_CHECK_TIME
+    try:
+        context.load_verify_locations(cafile=path)
+    except OSError as error:
+        raise RuntimeError(f"Could not load a PEM certificate from DECO_CERT_FILE ({path}).") from error
+    return context
 
 
 def allow_writes() -> bool:
