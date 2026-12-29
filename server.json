@@ -3,7 +3,7 @@
   "name": "io.github.oscnord/deco-mcp",
   "title": "TP-Link Deco",
   "description": "Manage a TP-Link Deco mesh over its local API: clients, Wi-Fi, port forwarding, HomeShield, logs",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "repository": {
     "url": "https://github.com/oscnord/deco-mcp",
     "source": "github"
@@ -12,7 +12,7 @@
     {
       "registryType": "pypi",
       "identifier": "deco-mcp",
-      "version": "0.3.1",
+      "version": "0.4.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
