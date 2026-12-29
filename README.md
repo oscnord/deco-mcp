@@ -5,22 +5,57 @@
 
 <!-- mcp-name: io.github.oscnord/deco-mcp -->
 
-An [MCP](https://modelcontextprotocol.io) server for managing a TP-Link Deco mesh network from an AI assistant, so you rarely need the Deco app: see what the network is doing, find what is eating the bandwidth, block devices, hand out fixed IPs, forward ports, switch guest Wi-Fi on and off, check HomeShield, firmware and logs, and diagnose a slow connection.
+An [MCP](https://modelcontextprotocol.io) server for managing a TP-Link Deco mesh network from an AI assistant. It can find what's using your bandwidth, diagnose a slow connection, block devices, set fixed IPs, forward ports and switch guest Wi-Fi on and off. It talks to the Deco over your local network, not TP-Link's cloud.
 
-It talks to the Deco directly on your home network, never through TP-Link's cloud. The Deco has two ways in, and the server uses both, with its own client for each (no third-party router library):
+Tested on a Deco BE25 (firmware 1.1.8). Other models should work but may support fewer features.
 
-| | What it is | How it logs in | What it covers |
-|---|---|---|---|
-| **Web API** | The interface behind the Deco's admin page at `https://192.168.68.1` | The Deco's local admin password | Status, clients, blocking, fixed IPs, logs, firmware, reboot |
-| **App protocol** | The connection the Deco mobile app makes to the Deco on your network (port 30001) | The Deco owner's TP-Link ID, the same email and password you use in the Deco app | Everything the admin page can't do: port forwarding, guest Wi-Fi, HomeShield, parental controls, QoS and other app-only settings |
+## Setup
 
-Tools marked 📱 below use the app protocol, so they only work once the TP-Link ID is set up (see [Setup](#setup)). The rest need only the admin password.
+You need [uv](https://docs.astral.sh/uv/) and two logins:
 
-Tested on a Deco BE25 running firmware 1.1.8. Other Deco models speak the same protocols but may support fewer features.
+- the Deco's **admin password**, as used at `https://192.168.68.1`
+- the owner's **TP-Link ID**, as used in the Deco app. Only the tools marked 📱 need it.
+
+On macOS, store them in the Keychain. Run this in a regular terminal, since it prompts for each password:
+
+```sh
+security add-generic-password -s deco-mcp -a admin -w
+security add-generic-password -s deco-mcp-tplink -a you@example.com -w
+```
+
+On other systems, set `DECO_PASSWORD`, `DECO_TPLINK_EMAIL` and `DECO_TPLINK_PASSWORD` in your MCP client's config.
+
+Then add the server to Claude Code:
+
+```sh
+claude mcp add deco -- uvx deco-mcp
+```
+
+Or to any other MCP client:
+
+```json
+{
+  "mcpServers": {
+    "deco": {
+      "command": "uvx",
+      "args": ["deco-mcp"]
+    }
+  }
+}
+```
+
+It's read-only until you set `DECO_ALLOW_WRITES=1` (in Claude Code, add `-e DECO_ALLOW_WRITES=1` before `--`).
+
+## Good to know
+
+- Tools that change something return a preview first and only apply it when called with `confirm=true`.
+- Your assistant sees device names, IP and MAC addresses and log lines, but not your passwords.
+- The Deco allows one admin session, so using the server signs you out of its web page.
+- After a refused login the server stops trying, because the Deco locks you out after repeated failures. Fix the password and restart it.
 
 ## Tools
 
-Read-only tools are always available. Tools marked ✎ change something and only exist when the server runs with `DECO_ALLOW_WRITES=1`; ⚠ marks ones that delete something, expose a device or cut the network.
+📱 uses the Deco app's protocol and needs the TP-Link ID. ✎ changes something and needs `DECO_ALLOW_WRITES=1`. ⚠ deletes something, exposes a device or cuts the network.
 
 ### Network and mesh
 
@@ -72,64 +107,6 @@ Read-only tools are always available. Tools marked ✎ change something and only
 
 Not covered yet: editing parental-control profiles, QoS, HomeShield, Wi-Fi names/passwords/schedules, and firmware upgrades.
 
-## Safety
-
-- **Read-only by default.** Write tools are not registered at all unless `DECO_ALLOW_WRITES=1` is set, and every tool carries MCP annotations (`readOnlyHint`, `destructiveHint`) so clients can ask before running one.
-- **Preview first.** Write tools return a preview of what they would do and change nothing unless called with `confirm=true`. That flag is a convention for the assistant, not an approval step: keep your MCP client asking before each write tool call rather than auto-approving them. The app-protocol writes re-read the setting afterwards and say whether it took.
-- **Untrusted names.** Device names, SSIDs and log lines are chosen by whoever owns the device, including guests. Treat them as data; the server's instructions tell the assistant the same.
-- **No lockouts.** The Deco locks logins after repeated failures. After a refused login the server makes no further attempt until it is restarted, so fix the credentials and restart it. App-protocol requests are never resent after a failure, since a write may already have happened; web requests are only resent when the Deco says the session had expired, i.e. the request was not applied.
-- **Secrets stay out.** Wi-Fi passwords are never returned; `deco_get_setting` removes passwords, keys, usernames and PINs; session tokens are kept out of error messages, and log lines that carry them are filtered out.
-- **Privacy.** Tool results go to your AI provider like any other conversation content. They can include device names, IPs and MACs (who is home and what they own), your public IP, DDNS hostname, SSIDs, parental-control profiles and log lines.
-- **TLS.** The Deco's web API uses a self-signed certificate, so by default that connection is not verified: someone able to intercept traffic on your LAN could capture the admin password. [Pin the certificate](#pin-the-decos-certificate) to prevent that. The app protocol authenticates both ends with SPAKE2+ instead, so it does not have this weakness. Only point `DECO_HOST` at your own Deco.
-- **One admin session.** The Deco allows a single web admin login, so using the server signs you out of the Deco web page (and vice versa).
-
-## Setup
-
-You need [uv](https://docs.astral.sh/uv/) (or Python 3.11+), the Deco's **local admin password** (for `https://192.168.68.1`) and, for 📱 tools, the **Deco owner's TP-Link ID** (email and password, as used in the Deco app).
-
-Store them in the macOS Keychain, from a regular terminal:
-
-```sh
-security add-generic-password -s deco-mcp -a admin -w
-security add-generic-password -s deco-mcp-tplink -a you@example.com -w
-```
-
-Each prompts for the password, so it never lands in your shell history. Don't run them through an assistant's shell (such as Claude Code's `!`): with no terminal to read from they store an empty password.
-
-On other systems, set `DECO_PASSWORD`, `DECO_TPLINK_EMAIL` and `DECO_TPLINK_PASSWORD` instead. They then sit in plain text in your MCP client's config.
-
-### Pin the Deco's certificate
-
-Optional. Save the certificate your Deco presents now, and the server will refuse to log in to anything that presents a different one:
-
-```sh
-openssl s_client -connect 192.168.68.1:443 </dev/null 2>/dev/null | openssl x509 > ~/.deco-mcp.pem
-```
-
-Then set `DECO_CERT_FILE` to the full path of that file. Do this on a network you trust, since whatever certificate is presented at that moment is the one that gets trusted. If the Deco's certificate changes, for example after a factory reset, save it again.
-
-### Claude Code
-
-```sh
-claude mcp add deco -- uvx deco-mcp
-```
-
-Add `-e DECO_ALLOW_WRITES=1` before `--` to enable the write tools.
-
-### Other MCP clients
-
-```json
-{
-  "mcpServers": {
-    "deco": {
-      "command": "uvx",
-      "args": ["deco-mcp"],
-      "env": { "DECO_ALLOW_WRITES": "0" }
-    }
-  }
-}
-```
-
 ## Configuration
 
 | Variable | Default | |
@@ -143,6 +120,16 @@ Add `-e DECO_ALLOW_WRITES=1` before `--` to enable the write tools.
 | `DECO_TPLINK_KEYCHAIN_SERVICE` | `deco-mcp-tplink` | Keychain item for the TP-Link ID |
 
 `deco_diagnose_path` needs `ping` and, for the hop list, `traceroute` (macOS or Linux).
+
+### Pin the Deco's certificate
+
+The Deco's web page uses a self-signed certificate, which isn't verified by default. To accept only your own Deco's, save it and set `DECO_CERT_FILE` to the file's full path:
+
+```sh
+openssl s_client -connect 192.168.68.1:443 </dev/null 2>/dev/null | openssl x509 > ~/.deco-mcp.pem
+```
+
+Save it again if the certificate changes, for example after a factory reset.
 
 ## Development
 
