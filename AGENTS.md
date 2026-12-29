@@ -11,7 +11,7 @@ python3 -m venv .venv && .venv/bin/pip install -e .
 npx @modelcontextprotocol/inspector .venv/bin/deco-mcp
 ```
 
-Run tests and ruff before calling a change done.
+Run tests and ruff before calling a change done. `.github/workflows/ci.yml` runs both on every PR.
 
 ## Layout
 
