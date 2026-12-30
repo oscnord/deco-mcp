@@ -66,6 +66,7 @@ It's read-only until you set `DECO_ALLOW_WRITES=1` (in Claude Code, add `-e DECO
 | `deco_diagnose_path` | Packet loss/latency to the first hops and public resolvers, plus macOS `networkQuality`. Runs on your machine, needs no Deco login |
 | `deco_list_port_forwards` 📱 | Port forwarding rules |
 | `deco_add_port_forward` 📱✎⚠ / `deco_remove_port_forward` 📱✎⚠ | Expose a LAN device's port to the internet, or stop |
+| `deco_set_uplink` 📱✎ | Choose which Deco a satellite connects through, or let it choose |
 | `deco_reboot` ✎⚠ | Reboot one unit or the whole mesh |
 
 ### Wi-Fi
@@ -74,6 +75,8 @@ It's read-only until you set `DECO_ALLOW_WRITES=1` (in Claude Code, add `-e DECO
 |---|---|
 | `deco_get_wifi` | Main, guest, IoT and MLO networks per band. Passwords are never returned |
 | `deco_set_wifi_network` 📱✎ | Turn the guest, IoT or MLO network on or off |
+| `deco_get_wifi_channels` 📱 | Channel and channel width per band, and what each width allows |
+| `deco_set_wifi_channel` 📱✎ | Change a band's channel width and channel. Wi-Fi drops for up to a minute |
 
 ### Clients
 
@@ -102,8 +105,8 @@ It's read-only until you set `DECO_ALLOW_WRITES=1` (in Claude Code, add `-e DECO
 | `deco_check_firmware` | Installed firmware per unit and whether an update is available |
 | `deco_get_speedtest` / `deco_run_speedtest` ✎ | The Deco's own internet speed test |
 | `deco_get_time_settings` | Clock and time zone |
-| `deco_get_setting` 📱 | One of: DHCP pool, UPnP, SIP ALG, LED, eco mode, Wi-Fi schedule, reboot schedule, auto-update, client isolation, access control, DDNS, IPTV, IPv6 firewall, static routes, VPN client/server, CWMP, WPS |
-| `deco_set_switch` 📱✎ | Turn the status LEDs, UPnP or SIP ALG on or off |
+| `deco_get_setting` 📱 | One of: DHCP pool, UPnP, SIP ALG, LED, eco mode, Wi-Fi schedule, reboot schedule, auto-update, client isolation, access control, DDNS, IPTV, IPv6 firewall, static routes, VPN client, VPN client servers, VPN server, CWMP, WPS, fast roaming, beamforming |
+| `deco_set_switch` 📱✎ | Turn the status LEDs, UPnP, SIP ALG, fast roaming or beamforming on or off |
 
 Not covered yet: editing parental-control profiles, QoS, HomeShield, Wi-Fi names/passwords/schedules, and firmware upgrades.
 

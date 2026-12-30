@@ -1,4 +1,6 @@
-from typing import Literal
+from typing import Annotated, Literal
+
+from pydantic import Field
 
 from ..connections import app, web
 from ..registry import read_tool, write_tool
@@ -6,6 +8,9 @@ from . import b64decode_text, preview, reread_after_write, unverified
 
 BANDS = {"band2_4": "2.4GHz", "band5_1": "5GHz", "band5_2": "5GHz-2", "band6": "6GHz", "band6_2": "6GHz-2"}
 WLAN_READ, WLAN_WRITE, MLO_READ, MLO_WRITE = 0x4009, 0x4008, 0x43B0, 0x43B1
+CHANNELS_READ, CHANNELS_WRITE, CHANNELS_STATUS = 0x42F0, 0x42F1, 0x42F2
+CHANNEL_BANDS = {"2.4GHz": "band2_4", "5GHz": "band5", "5GHz-2": "band5_2", "6GHz": "band6", "6GHz-2": "band6_2"}
+RADAR_CHANNELS = range(52, 145)
 
 
 def network_view(settings: dict) -> dict:
@@ -14,7 +19,6 @@ def network_view(settings: dict) -> dict:
         "enabled": settings.get("enable"),
         "hidden": settings.get("enable_hide_ssid"),
         "channel": settings.get("channel"),
-        "width": settings.get("channel_width"),
         "mode": settings.get("mode"),
     }
     return {k: v for k, v in view.items() if v is not None}
@@ -32,8 +36,9 @@ def wifi_view(wlan: dict) -> dict:
 
 @read_tool()
 async def deco_get_wifi() -> dict:
-    """Wi-Fi networks (main, guest, IoT, MLO) per band: SSID, on/off, hidden, channel and width. Passwords are never
-    returned. To switch the guest, IoT or MLO network on or off, use deco_set_wifi_network."""
+    """Wi-Fi networks (main, guest, IoT, MLO) per band: SSID, on/off, hidden and channel. Passwords are never
+    returned. For the channel width, use deco_get_wifi_channels. To switch the guest, IoT or MLO network on or off, use
+    deco_set_wifi_network."""
     return wifi_view(await web().call("admin/wireless?form=wlan"))
 
 
@@ -71,3 +76,83 @@ async def deco_set_wifi_network(network: Literal["guest", "iot", "mlo"], enabled
     if after is None:
         return unverified(network=network, enabled=enabled)
     return {"applied": bool(after) and all(v == enabled for v in after.values()), network: after}
+
+
+def channel_view(band: dict) -> dict:
+    view = {
+        "width_mhz": band.get("bandwidth"),
+        "configured_width_mhz": band.get("configured_bandwidth"),
+        "auto_width": band.get("auto_bandwidth"),
+        "channel": band.get("channel"),
+        "auto_channel": band.get("auto_channel"),
+        "channels_by_width": {str(o["bandwidth"]): o["support_channel"] for o in band.get("support_bandwidth", [])},
+    }
+    return {k: v for k, v in view.items() if v is not None}
+
+
+def channel_request(band: dict, width: int | Literal["auto"], channel: int | Literal["auto"]) -> dict:
+    options = {o["bandwidth"]: o["support_channel"] for o in band.get("support_bandwidth", [])}
+    has_auto_width = band.get("auto_bandwidth") is not None
+    if width == "auto":
+        if not has_auto_width:
+            raise ValueError(f"This band has no automatic width. Choose one of {sorted(options)} MHz.")
+        if channel != "auto":
+            raise ValueError("A fixed channel needs a fixed width.")
+        return {"auto_bandwidth": True, "auto_channel": True}
+    if width not in options:
+        raise ValueError(f"This band doesn't support {width} MHz. Choose one of {sorted(options)} MHz.")
+    if channel != "auto" and channel not in options[width]:
+        raise ValueError(f"Channel {channel} isn't available at {width} MHz. Choose one of {options[width]}.")
+    request = {"bandwidth": width, "auto_channel": channel == "auto"}
+    if channel != "auto":
+        request["channel"] = channel
+    if has_auto_width:
+        request["auto_bandwidth"] = False
+    return request
+
+
+def uses_radar_channels(band: str, width: int | Literal["auto"], channel: int | Literal["auto"]) -> bool:
+    if not band.startswith("5GHz") or width == "auto":
+        return False
+    if channel == "auto":
+        return width >= 160
+    return channel in RADAR_CHANNELS or (width >= 160 and channel < RADAR_CHANNELS.start)
+
+
+@read_tool()
+async def deco_get_wifi_channels() -> dict:
+    """Wi-Fi channel and channel width per band: the width in use, the configured width (the Deco can drop below it
+    after detecting radar), whether each is automatic, and which channels each width allows. `last_change` is
+    "switching" while a new setting is being applied. Uses the app protocol."""
+    channels = await app().call(CHANNELS_READ)
+    status = await app().call(CHANNELS_STATUS)
+    bands = {label: channel_view(channels[key]) for label, key in CHANNEL_BANDS.items() if key in channels}
+    return {"bands": bands, "last_change": status.get("status")}
+
+
+@write_tool()
+async def deco_set_wifi_channel(
+    band: Literal[tuple(CHANNEL_BANDS)],
+    width_mhz: Annotated[int | Literal["auto"], Field(description="A width from deco_get_wifi_channels")],
+    channel: Annotated[int | Literal["auto"], Field(description="A channel that width allows")] = "auto",
+    confirm: bool = False,
+) -> dict:
+    """Set the channel width and channel of a Wi-Fi band on every Deco. Wi-Fi drops for up to a minute. A narrower
+    width is slower but steadier: 80 MHz instead of 160 MHz on 5 GHz helps when a Deco keeps losing its connection
+    because of radar. Uses the app protocol. Without confirm=true this only previews."""
+    current = (await app().call(CHANNELS_READ)).get(CHANNEL_BANDS[band])
+    if current is None:
+        raise ValueError(f"This Deco has no {band} band.")
+    request = channel_request(current, width_mhz, channel)
+    if not confirm:
+        warnings = ["Wi-Fi drops for up to a minute, on every Deco."]
+        if uses_radar_channels(band, width_mhz, channel):
+            warnings.append("Shares frequencies with radar in most countries, which can cause outages of a minute.")
+        action = f"set {band} to width {width_mhz} and channel {channel}"
+        return preview(action, current=channel_view(current), warnings=warnings)
+    result = await app().call(CHANNELS_WRITE, {CHANNEL_BANDS[band]: request})
+    return {
+        "started": True,
+        "wait_seconds": result.get("countdown"),
+        "next": "Wait, then check the result with deco_get_wifi_channels.",
+    }
