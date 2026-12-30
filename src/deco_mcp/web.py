@@ -27,6 +27,7 @@ CERTIFICATE_CHANGED = (
     "may have changed it, or something may be intercepting the connection. Tell the user; don't replace the file "
     "without their agreement."
 )
+TAKEN_OVER = "Something else logged in to the Deco at the same time, which ended this session. Try again in a moment."
 RESTART_HINT = "Fix the stored admin password, then restart the server; logins are not retried until then."
 
 
@@ -38,6 +39,10 @@ def rsa_encrypt(text: str, modulus_hex: str, exponent_hex: str) -> str:
 
 def random_digits(length: int = 16) -> str:
     return "".join(secrets.choice(string.digits) for _ in range(length))
+
+
+class SessionTakenOverError(DecoError):
+    pass
 
 
 class Session:
@@ -78,8 +83,9 @@ class Session:
 class DecoWebClient:
     """One admin session at a time, shared by all callers and re-established on expiry.
 
-    The Deco allows a single admin session and locks logins after repeated failures, so after a refused login no
-    further attempt is made for the life of the process."""
+    The Deco allows a single admin session and encrypts replies for whoever logged in last, so an unreadable reply means
+    another login took over. It locks logins after repeated failures, so after a refused login no further attempt is
+    made for the life of the process."""
 
     def __init__(self, host: str, password: str, tls: ssl.SSLContext, timeout: float = 15):
         self._password = password
@@ -102,7 +108,10 @@ class DecoWebClient:
         async with self._lock:
             if self._session is None:
                 await self._login()
-            response = await self._post(path, payload)
+            try:
+                response = await self._post(path, payload)
+            except SessionTakenOverError:
+                response = {"error_code": SESSION_CONFLICT}
             if response.get("error_code") in ("timeout", SESSION_CONFLICT, "permission denied"):
                 await self._login()
                 response = await self._post(path, payload)
@@ -121,7 +130,10 @@ class DecoWebClient:
         check_status(reply, path)
         body = reply.json()
         if isinstance(body.get("data"), str):
-            return json.loads(self._session.decrypt(body["data"]))
+            try:
+                return json.loads(self._session.decrypt(body["data"]))
+            except ValueError as error:
+                raise SessionTakenOverError(TAKEN_OVER) from error
         return body
 
     async def _send(self, url: str, **request: Any) -> httpx2.Response:

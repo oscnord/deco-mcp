@@ -50,7 +50,7 @@ It's read-only until you set `DECO_ALLOW_WRITES=1` (in Claude Code, add `-e DECO
 
 - Tools that change something return a preview first and only apply it when called with `confirm=true`.
 - Your assistant sees device names, IP and MAC addresses and log lines, but not your passwords.
-- The Deco allows one admin session, so using the server signs you out of its web page.
+- The Deco allows one admin session, so using the server signs you out of its web page. Signing in there ends the server's session, and it logs in again on the next call.
 - After a refused login the server stops trying, because the Deco locks you out after repeated failures. Fix the password and restart it.
 
 ## Tools
