@@ -66,6 +66,7 @@ It's read-only until you set `DECO_ALLOW_WRITES=1` (in Claude Code, add `-e DECO
 | `deco_diagnose_path` | Packet loss/latency to the first hops and public resolvers, plus macOS `networkQuality`. Runs on your machine, needs no Deco login |
 | `deco_list_port_forwards` 📱 | Port forwarding rules |
 | `deco_add_port_forward` 📱✎⚠ / `deco_remove_port_forward` 📱✎⚠ | Expose a LAN device's port to the internet, or stop |
+| `deco_set_uplink` 📱✎ | Choose which Deco a satellite connects through, or let it choose |
 | `deco_reboot` ✎⚠ | Reboot one unit or the whole mesh |
 
 ### Wi-Fi
