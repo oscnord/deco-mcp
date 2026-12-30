@@ -74,6 +74,8 @@ It's read-only until you set `DECO_ALLOW_WRITES=1` (in Claude Code, add `-e DECO
 |---|---|
 | `deco_get_wifi` | Main, guest, IoT and MLO networks per band. Passwords are never returned |
 | `deco_set_wifi_network` 📱✎ | Turn the guest, IoT or MLO network on or off |
+| `deco_get_wifi_channels` 📱 | Channel and channel width per band, and what each width allows |
+| `deco_set_wifi_channel` 📱✎ | Change a band's channel width and channel. Wi-Fi drops for up to a minute |
 
 ### Clients
 
