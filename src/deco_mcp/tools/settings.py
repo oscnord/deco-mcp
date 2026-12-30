@@ -25,8 +25,10 @@ SETTINGS = {
     "vpn_server": 0x4360,
     "remote_management_cwmp": 0x4240,
     "wps": 0x4215,
+    "fast_roaming": 0x4208,
+    "beamforming": 0x421B,
 }
-SWITCH_WRITES = {"led": 0x401B, "upnp": 0x424B, "sip_alg": 0x421E}
+SWITCH_WRITES = {"led": 0x401B, "upnp": 0x424B, "sip_alg": 0x421E, "fast_roaming": 0x4209, "beamforming": 0x421C}
 SECRET_KEY = re.compile(r"pass|psk|secret|private|preshared|token|username|key|(^|_)pin($|_)", re.IGNORECASE)
 
 Setting = Literal[tuple(SETTINGS)]
@@ -54,8 +56,8 @@ async def deco_get_setting(setting: Setting) -> dict:
 
 @write_tool(idempotent=True)
 async def deco_set_switch(switch: Switch, enabled: bool, confirm: bool = False) -> dict:
-    """Turn the Deco status LEDs, UPnP or SIP ALG on or off. Turning UPnP off can break game consoles and video calls.
-    Uses the app protocol. Without confirm=true this only previews."""
+    """Turn the Deco status LEDs, UPnP, SIP ALG, fast roaming (802.11r) or beamforming on or off. Turning UPnP off can
+    break game consoles and video calls. Some older devices can't join Wi-Fi with fast roaming on. Uses the app protocol. Without confirm=true this only previews."""
     current = (await app().call(SETTINGS[switch])).get("enable")
     if not confirm:
         return preview(f"turn {switch} {'on' if enabled else 'off'}", current=current)
