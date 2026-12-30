@@ -21,7 +21,8 @@ SETTINGS = {
     "ipv6_firewall": 0x4230,
     "static_routes": 0x4294,
     "vpn_client": 0x4370,
-    "vpn_server": 0x4372,
+    "vpn_client_servers": 0x4372,
+    "vpn_server": 0x4360,
     "remote_management_cwmp": 0x4240,
     "wps": 0x4215,
 }
@@ -46,7 +47,8 @@ async def deco_get_setting(setting: Setting) -> dict:
     removed. Uses the app protocol.
 
     dhcp is the address pool, access_control the block/allow-list mode, wifi_schedule and eco_mode the scheduled
-    Wi-Fi/power saving, auto_update the firmware auto-update window."""
+    Wi-Fi/power saving, auto_update the firmware auto-update window, vpn_client_servers the VPN servers the Deco can
+    connect to, vpn_server the one it runs itself."""
     return without_secrets(await app().call(SETTINGS[setting]))
 
 

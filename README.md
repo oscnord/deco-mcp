@@ -102,7 +102,7 @@ It's read-only until you set `DECO_ALLOW_WRITES=1` (in Claude Code, add `-e DECO
 | `deco_check_firmware` | Installed firmware per unit and whether an update is available |
 | `deco_get_speedtest` / `deco_run_speedtest` ✎ | The Deco's own internet speed test |
 | `deco_get_time_settings` | Clock and time zone |
-| `deco_get_setting` 📱 | One of: DHCP pool, UPnP, SIP ALG, LED, eco mode, Wi-Fi schedule, reboot schedule, auto-update, client isolation, access control, DDNS, IPTV, IPv6 firewall, static routes, VPN client/server, CWMP, WPS |
+| `deco_get_setting` 📱 | One of: DHCP pool, UPnP, SIP ALG, LED, eco mode, Wi-Fi schedule, reboot schedule, auto-update, client isolation, access control, DDNS, IPTV, IPv6 firewall, static routes, VPN client, VPN client servers, VPN server, CWMP, WPS |
 | `deco_set_switch` 📱✎ | Turn the status LEDs, UPnP or SIP ALG on or off |
 
 Not covered yet: editing parental-control profiles, QoS, HomeShield, Wi-Fi names/passwords/schedules, and firmware upgrades.
