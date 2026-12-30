@@ -57,7 +57,8 @@ async def deco_get_setting(setting: Setting) -> dict:
 @write_tool(idempotent=True)
 async def deco_set_switch(switch: Switch, enabled: bool, confirm: bool = False) -> dict:
     """Turn the Deco status LEDs, UPnP, SIP ALG, fast roaming (802.11r) or beamforming on or off. Turning UPnP off can
-    break game consoles and video calls. Some older devices can't join Wi-Fi with fast roaming on. Uses the app protocol. Without confirm=true this only previews."""
+    break game consoles and video calls. Some older devices can't join Wi-Fi with fast roaming on. Turning beamforming
+    off can also turn off OFDMA and MU-MIMO. Uses the app protocol. Without confirm=true this only previews."""
     current = (await app().call(SETTINGS[switch])).get("enable")
     if not confirm:
         return preview(f"turn {switch} {'on' if enabled else 'off'}", current=current)
