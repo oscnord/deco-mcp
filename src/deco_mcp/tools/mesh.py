@@ -28,6 +28,7 @@ def unit_summary(unit: dict, names: dict[str, str | None]) -> dict:
         "status": unit.get("group_status"),
         "internet": unit.get("inet_status"),
         "uplink": names.get(uplink_mac) or uplink_mac or None,
+        "uplink_over": unit.get("connection_type"),
         "uplink_auto": (unit.get("topology") or {}).get("auto"),
         "uplink_signal": unit.get("signal_level"),
         "wired_neighbours": len(unit.get("wired_port_list", [])),
@@ -40,8 +41,9 @@ def unit_summary(unit: dict, names: dict[str, str | None]) -> dict:
 async def deco_list_units() -> list[dict]:
     """Every Deco unit in the mesh: name, model, role, IP, mesh/internet status, uplink and firmware.
 
-    `uplink` is the Deco a satellite gets its connection from. `uplink_auto` is false when that is fixed with
-    Connection Preference in the Deco app; change it with deco_set_uplink. Both are null for the main Deco."""
+    `uplink` is the Deco a satellite gets its connection from, and `uplink_over` what that link runs on, such as the
+    Wi-Fi bands in use. `uplink_auto` is false when the uplink is fixed with Connection Preference in the Deco app;
+    change it with deco_set_uplink. All three are null for the main Deco."""
     units = await device_list()
     names = {u["mac"]: unit_name(u) for u in units}
     return [unit_summary(u, names) for u in units]
