@@ -62,7 +62,7 @@ It's read-only until you set `DECO_ALLOW_WRITES=1` (in Claude Code, add `-e DECO
 | Tool | |
 |---|---|
 | `deco_get_network` | Internet state, WAN/LAN addressing, IPv6, mode, main Deco CPU/memory |
-| `deco_list_units` | Each Deco unit: role, IP, mesh/internet status, which Deco it connects through and how strong the signal is, firmware |
+| `deco_list_units` | Each Deco unit: role, IP, mesh/internet status, which Deco it connects through, over which bands and how strong the signal is, firmware |
 | `deco_diagnose_path` | Packet loss/latency to the first hops and public resolvers, plus macOS `networkQuality`. Runs on your machine, needs no Deco login |
 | `deco_list_port_forwards` 📱 | Port forwarding rules |
 | `deco_add_port_forward` 📱✎⚠ / `deco_remove_port_forward` 📱✎⚠ | Expose a LAN device's port to the internet, or stop |
@@ -73,8 +73,9 @@ It's read-only until you set `DECO_ALLOW_WRITES=1` (in Claude Code, add `-e DECO
 
 | Tool | |
 |---|---|
-| `deco_get_wifi` | Main, guest, IoT and MLO networks per band. Passwords are never returned |
+| `deco_get_wifi` | Main, guest, IoT and MLO networks per band. With `details` 📱, also the security mode and guest limits. Passwords are never returned |
 | `deco_set_wifi_network` 📱✎ | Turn the guest, IoT or MLO network on or off |
+| `deco_set_guest_limits` 📱✎ | Turn guest Wi-Fi on for a set time, limit its speed, or remove those limits |
 | `deco_get_wifi_channels` 📱 | Channel and channel width per band, and what each width allows |
 | `deco_set_wifi_channel` 📱✎ | Change a band's channel width and channel. Wi-Fi drops for up to a minute |
 
@@ -82,7 +83,7 @@ It's read-only until you set `DECO_ALLOW_WRITES=1` (in Claude Code, add `-e DECO
 
 | Tool | |
 |---|---|
-| `deco_list_clients` | Devices with live download/upload rates in kbit/s, busiest first |
+| `deco_list_clients` | Devices with live download/upload rates in kbit/s, busiest first. With `show_deco`, also which Deco each one is on |
 | `deco_list_blocked_clients` | Devices blocked from the internet |
 | `deco_block_client` ✎ / `deco_unblock_client` ✎ | Block or restore a device's internet access |
 | `deco_list_reservations` | Configured fixed IPs |

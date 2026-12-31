@@ -1,20 +1,36 @@
 import ipaddress
 from typing import Annotated
 
+import httpx2
 from pydantic import Field
 
 from ..connections import app, web
+from ..errors import DecoError
 from ..registry import read_tool, write_tool
-from ..web import DEFAULT_DEVICE
 from . import b64decode_text, normalize_mac, preview
+from .mesh import device_list, unit_name
 
 DHCP_LEASES = 0x423D
 Mac = Annotated[str, Field(description="Device MAC such as AA-BB-CC-DD-EE-FF (from deco_list_clients)")]
 Ipv4 = Annotated[str, Field(description="IPv4 address inside the LAN range shown by deco_get_network")]
 
 
-async def client_list() -> list[dict]:
-    return (await web().call("admin/client?form=client_list", params=DEFAULT_DEVICE)).get("client_list", [])
+async def client_list(unit_mac: str = "default") -> list[dict]:
+    """The clients of one Deco, or of the whole mesh by default."""
+    params = {"device_mac": unit_mac}
+    return (await web().call("admin/client?form=client_list", params=params)).get("client_list", [])
+
+
+async def unit_by_client() -> dict[str, str | None]:
+    """The mesh-wide list doesn't say which Deco a client is on, so ask each one. One that doesn't answer is skipped."""
+    placement = {}
+    for unit in await device_list():
+        try:
+            clients = await client_list(unit["mac"])
+        except (DecoError, httpx2.HTTPError):
+            continue
+        placement |= {c.get("mac"): unit_name(unit) for c in clients if c.get("online")}
+    return placement
 
 
 def client_summary(client: dict) -> dict:
@@ -41,11 +57,20 @@ async def find_client(mac: str) -> dict:
 
 @read_tool()
 async def deco_list_clients(
-    include_offline: Annotated[bool, Field(description="Also list known devices that are not connected now")] = False,
+    include_offline: Annotated[
+        bool, Field(description="Also list known devices that are not connected now, if this Deco model reports them")
+    ] = False,
+    show_deco: Annotated[
+        bool, Field(description="Add which Deco each device is connected to; takes a few seconds per Deco")
+    ] = False,
 ) -> list[dict]:
     """Devices on the network with their live download/upload rate in kbit/s, busiest first. Use this to find what is
-    using the bandwidth. Each result's `network` is main, guest, iot or mlo."""
+    using the bandwidth. Each result's `network` is main, guest, iot or mlo. With show_deco, `deco` is null for a device
+    whose Deco didn't answer."""
     clients = [client_summary(c) for c in await client_list() if include_offline or c.get("online")]
+    if show_deco:
+        placement = await unit_by_client()
+        clients = [{**c, "deco": placement.get(c["mac"])} for c in clients]
     return sorted(clients, key=lambda c: c["down_kbps"] + c["up_kbps"], reverse=True)
 
 
