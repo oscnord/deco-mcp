@@ -115,6 +115,70 @@ async def deco_set_wifi_network(network: Literal["guest", "iot", "mlo"], enabled
     return {"applied": bool(after) and all(v == enabled for v in after.values()), network: after}
 
 
+def guest_request(
+    guest: dict, minutes: int | Literal["unlimited"] | None, speed_mbps: int | Literal["unlimited"] | None
+) -> dict:
+    """The Deco restarts the countdown from whatever duration it is sent, so an unchanged timer is sent as the time
+    left."""
+    request = {
+        "enable": guest["enable"],
+        "access_duration": str(guest_seconds_left(guest) or guest["access_duration"]),
+        "bandwidth_limit": dict(guest["bandwidth_limit"]),
+    }
+    if minutes == "unlimited":
+        request["access_duration"] = NO_TIME_LIMIT
+    elif minutes is not None:
+        request |= {"enable": True, "access_duration": str(minutes * 60)}
+    if speed_mbps == "unlimited":
+        request["bandwidth_limit"]["enable"] = False
+    elif speed_mbps is not None:
+        kbps = str(speed_mbps * 1024)
+        request["bandwidth_limit"] = {"enable": True, "downstream_bandwidth": kbps, "upstream_bandwidth": kbps}
+    return request
+
+
+def guests_by_band(wlan: dict) -> dict[str, dict]:
+    guests = {band: wlan[band]["guest"] for band in bands_with(wlan, "guest")}
+    if not guests or not all({"access_duration", "bandwidth_limit"} <= guest.keys() for guest in guests.values()):
+        raise ValueError("This Deco doesn't report guest time and speed limits.")
+    return guests
+
+
+@write_tool(idempotent=True)
+async def deco_set_guest_limits(
+    minutes: Annotated[
+        Annotated[int, Field(ge=1)] | Literal["unlimited"] | None,
+        Field(description="Turn guest Wi-Fi on for this long, or remove the time limit; omit to leave it as is"),
+    ] = None,
+    speed_mbps: Annotated[
+        Annotated[int, Field(ge=1)] | Literal["unlimited"] | None,
+        Field(description="Limit guest download and upload to this each, or remove the limit; omit to leave it as is"),
+    ] = None,
+    confirm: bool = False,
+) -> dict:
+    """Limit how long guest Wi-Fi stays on, how fast it is, or both. Setting minutes also turns guest Wi-Fi on. To
+    switch it on or off without limits, use deco_set_wifi_network. Uses the app protocol. Without confirm=true this only
+    previews."""
+    if minutes is None and speed_mbps is None:
+        raise ValueError("Set minutes, speed_mbps or both.")
+    guests = guests_by_band(await app().call(WLAN_READ))
+    if not confirm:
+        return preview(
+            "change the guest Wi-Fi limits",
+            current={BANDS.get(band, band): guest_view(guest) for band, guest in guests.items()},
+            minutes=minutes if minutes is not None else "unchanged",
+            speed_mbps=speed_mbps if speed_mbps is not None else "unchanged",
+        )
+    requests = {band: guest_request(guest, minutes, speed_mbps) for band, guest in guests.items()}
+    await app().call(WLAN_WRITE, {band: {"guest": request} for band, request in requests.items()})
+    after = await reread_after_write(lambda: app().call(WLAN_READ))
+    if after is None:
+        return unverified(minutes=minutes, speed_mbps=speed_mbps)
+    guests = guests_by_band(after)
+    applied = all(guests.get(band, {}).get(key) == value for band, r in requests.items() for key, value in r.items())
+    return {"applied": applied, "guest": {BANDS.get(band, band): guest_view(guest) for band, guest in guests.items()}}
+
+
 def channel_view(band: dict) -> dict:
     view = {
         "width_mhz": band.get("bandwidth"),
