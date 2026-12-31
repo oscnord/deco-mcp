@@ -82,7 +82,7 @@ It's read-only until you set `DECO_ALLOW_WRITES=1` (in Claude Code, add `-e DECO
 
 | Tool | |
 |---|---|
-| `deco_list_clients` | Devices with live download/upload rates in kbit/s, busiest first |
+| `deco_list_clients` | Devices with live download/upload rates in kbit/s, busiest first. With `show_deco`, also which Deco each one is on |
 | `deco_list_blocked_clients` | Devices blocked from the internet |
 | `deco_block_client` ✎ / `deco_unblock_client` ✎ | Block or restore a device's internet access |
 | `deco_list_reservations` | Configured fixed IPs |
